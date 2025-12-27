@@ -1,0 +1,195 @@
+local player = game.Players.LocalPlayer
+local gui = player:WaitForChild("PlayerGui")
+local RS = game:GetService("ReplicatedStorage")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+if gui:FindFirstChild("P9Hub") then gui.P9Hub:Destroy() end
+
+local screenGui = Instance.new("ScreenGui", gui)
+screenGui.Name = "P9Hub"
+screenGui.ResetOnSpawn = false
+
+local tabs = {}
+local boostConn, floatConn, jumpConn, autoFlyConn
+
+local function makeDraggable(topBar, object)
+    local dragging, dragInput, dragStart, startPos
+    topBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = object.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+            local delta = input.Position - dragStart
+            object.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end)
+end
+
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Size = UDim2.new(0, 380, 0, 420)
+mainFrame.Position = UDim2.new(0.5, -190, 0.5, -210)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+mainFrame.BorderSizePixel = 0
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+
+local toggleBtn = Instance.new("TextButton", screenGui)
+toggleBtn.Size = UDim2.new(0, 55, 0, 55)
+toggleBtn.Position = UDim2.new(0, 20, 0.5, -27)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+toggleBtn.Text = "P9"
+toggleBtn.TextSize = 22
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextColor3 = Color3.fromRGB(0, 170, 255)
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 15)
+Instance.new("UIStroke", toggleBtn).Thickness = 2
+Instance.new("UIStroke", toggleBtn).Color = Color3.fromRGB(0, 170, 255)
+
+toggleBtn.MouseButton1Click:Connect(function() mainFrame.Visible = not mainFrame.Visible end)
+
+local header = Instance.new("Frame", mainFrame)
+header.Size = UDim2.new(1, 0, 0, 45)
+header.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
+makeDraggable(header, mainFrame)
+
+local title = Instance.new("TextLabel", header)
+title.Text = "P9 HUB | PREMIUM"
+title.Size = UDim2.new(1, 0, 1, 0)
+title.Position = UDim2.new(0, 15, 0, 0)
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextSize = 16
+
+local nav = Instance.new("Frame", mainFrame)
+nav.Size = UDim2.new(0, 100, 1, -45)
+nav.Position = UDim2.new(0, 0, 0, 45)
+nav.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+
+local container = Instance.new("Frame", mainFrame)
+container.Size = UDim2.new(1, -115, 1, -55)
+container.Position = UDim2.new(0, 110, 0, 50)
+container.BackgroundTransparency = 1
+
+local function addTab(name, yPos)
+    local btn = Instance.new("TextButton", nav)
+    btn.Size = UDim2.new(1, -10, 0, 35)
+    btn.Position = UDim2.new(0, 5, 0, yPos)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 12
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local page = Instance.new("ScrollingFrame", container)
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    page.CanvasSize = UDim2.new(0,0,1.5,0)
+    tabs[name] = page
+    btn.MouseButton1Click:Connect(function()
+        for _, p in pairs(tabs) do p.Visible = false end
+        page.Visible = true
+    end)
+    return page
+end
+
+local mainPage = addTab("Main", 10)
+local powerPage = addTab("Powers", 50)
+tabs["Main"].Visible = true
+
+local function createToggle(parent, text, y, callback)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(1, -5, 0, 40)
+    btn.Position = UDim2.new(0, 0, 0, y)
+    btn.Text = text
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 13
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local active = false
+    btn.MouseButton1Click:Connect(function()
+        active = not active
+        btn.BackgroundColor3 = active and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(35, 35, 35)
+        callback(active)
+    end)
+end
+
+createToggle(mainPage, "🚀 Speed Boost (30)", 0, function(state)
+    if boostConn then boostConn:Disconnect() end
+    if state then
+        boostConn = RunService.Heartbeat:Connect(function()
+            local char = player.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if hum and root and hum.MoveDirection.Magnitude > 0 then
+                root.AssemblyLinearVelocity = Vector3.new(hum.MoveDirection.X * 30, root.AssemblyLinearVelocity.Y, hum.MoveDirection.Z * 30)
+            end
+        end)
+    end
+end)
+
+createToggle(mainPage, "🤖 Auto-Fly to Base", 50, function(state)
+    if autoFlyConn then autoFlyConn:Disconnect() end
+    if state then
+        autoFlyConn = RunService.Stepped:Connect(function()
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local hasItem = char and (char:FindFirstChild("Brainrot") or char:FindFirstChild("Item"))
+            if root and hasItem then
+                local base = workspace:FindFirstChild(player.Name .. "'s Base") or (workspace:FindFirstChild("Bases") and workspace.Bases:FindFirstChild(player.Name))
+                if base then
+                    local targetPos = base.Position + Vector3.new(0, 12, 0)
+                    local dist = (targetPos - root.Position).Magnitude
+                    if dist > 5 then
+                        local tweenInfo = TweenInfo.new(dist/30, Enum.EasingStyle.Linear)
+                        TweenService:Create(root, tweenInfo, {CFrame = CFrame.new(targetPos)}):Play()
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+createToggle(mainPage, "🪂 Float Mode (35)", 100, function(state)
+    if floatConn then floatConn:Disconnect() end
+    if state then
+        floatConn = RunService.Heartbeat:Connect(function()
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            if root then root.AssemblyLinearVelocity = (workspace.CurrentCamera.CFrame.LookVector * 35) + Vector3.new(0, 2, 0) end
+        end)
+    end
+end)
+
+createToggle(mainPage, "🦘 High Jump", 150, function(state)
+    if jumpConn then jumpConn:Disconnect() end
+    if state then
+        jumpConn = UIS.JumpRequest:Connect(function()
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            if root then root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 100, root.AssemblyLinearVelocity.Z) end
+        end)
+    end
+end)
+
+local function addBuy(name, y)
+    createToggle(powerPage, "Buy: "..name, y, function(_, btn)
+        local remote = RS.Packages.Net:FindFirstChild("RF/CoinsShopService/RequestBuy")
+        if remote then pcall(function() remote:InvokeServer(name) end) end
+    end)
+end
+addBuy("Quantum Cloner", 0)
+addBuy("Medusa's Head", 50)
+addBuy("Invisibility Cloak", 100)
+
+print("P9 Hub Loaded.")
